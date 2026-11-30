@@ -5,6 +5,13 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 
 const COLORS = ['#06b6d4', '#a855f7', '#10b981', '#f59e0b', '#ef4444', '#3b82f6', '#ec4899']
 
+// ✅ FIX: Helper to dynamically color scores based on value
+const scoreColor = (v) => {
+  if (v >= 7) return 'text-emerald-500'
+  if (v >= 4) return 'text-amber-500'
+  return 'text-red-500'
+}
+
 function AdminDashboard() {
   const [metrics, setMetrics] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -26,6 +33,8 @@ function AdminDashboard() {
   if (isLoading) return <div className="text-cyan-500 text-xl animate-pulse">Loading Admin Dashboard...</div>
   if (!metrics) return null
 
+  const totalInterviews = metrics.role_chart.reduce((acc, curr) => acc + curr.value, 0)
+
   return (
     <div className="space-y-8">
       <div>
@@ -43,13 +52,15 @@ function AdminDashboard() {
           <p className="text-sm text-slate-500 dark:text-slate-400">Total Interviews Conducted</p>
           <p className="text-3xl font-bold text-purple-500 mt-2">{metrics.total_interviews}</p>
         </div>
+        {/* ✅ FIX: Dynamic color for Technical Score */}
         <div className="glass-card p-6 rounded-2xl border border-white/20 dark:border-slate-700/50">
           <p className="text-sm text-slate-500 dark:text-slate-400">Avg. Technical Score</p>
-          <p className="text-3xl font-bold text-emerald-500 mt-2">{metrics.avg_tech_score}/10</p>
+          <p className={`text-3xl font-bold mt-2 ${scoreColor(metrics.avg_tech_score)}`}>{metrics.avg_tech_score}/10</p>
         </div>
+        {/* ✅ FIX: Dynamic color for Behavioral Score */}
         <div className="glass-card p-6 rounded-2xl border border-white/20 dark:border-slate-700/50">
           <p className="text-sm text-slate-500 dark:text-slate-400">Avg. Behavioral Score</p>
-          <p className="text-3xl font-bold text-amber-500 mt-2">{metrics.avg_behav_score}/10</p>
+          <p className={`text-3xl font-bold mt-2 ${scoreColor(metrics.avg_behav_score)}`}>{metrics.avg_behav_score}/10</p>
         </div>
       </div>
 
@@ -88,13 +99,19 @@ function AdminDashboard() {
                     outerRadius={90}
                     paddingAngle={5}
                     dataKey="value"
-                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                    labelLine={false}
+                    label={false} // ✅ FIX: Removed the overlapping slice label
                   >
                     {metrics.role_chart.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
+                  {/* ✅ FIX: Added clean center text for total interviews */}
+                  <text x="50%" y="50%" textAnchor="middle" dominantBaseline="middle" className="fill-white text-2xl font-bold">
+                    {totalInterviews}
+                  </text>
+                  <text x="50%" y="62%" textAnchor="middle" className="fill-slate-400 text-[10px] uppercase tracking-wider">
+                    Interviews
+                  </text>
                   <Tooltip />
                   <Legend />
                 </PieChart>
