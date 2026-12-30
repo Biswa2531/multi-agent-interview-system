@@ -91,20 +91,26 @@ function AdminDashboard() {
             {metrics.role_chart.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie
-                    data={metrics.role_chart}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={90}
-                    paddingAngle={5}
-                    dataKey="value"
-                    label={false} // ✅ FIX: Removed the overlapping slice label
-                  >
-                    {metrics.role_chart.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
+                <Pie
+                  data={metrics.role_chart}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={60}
+                  outerRadius={90}
+                  paddingAngle={0} // ✅ Force strictly 0
+                  dataKey="value"
+                  label={false}
+                >
+                  {metrics.role_chart.map((entry, index) => (
+                    <Cell 
+                      key={`cell-${index}`} 
+                      fill={COLORS[index % COLORS.length]} 
+                      // ✅ FIX: Paint over the SVG anti-aliasing gap
+                      stroke={COLORS[index % COLORS.length]} 
+                      strokeWidth={1} 
+                    />
+                  ))}
+                </Pie>
                   {/* ✅ FIX: Added clean center text for total interviews */}
                   <text x="50%" y="50%" textAnchor="middle" dominantBaseline="middle" className="fill-white text-2xl font-bold">
                     {totalInterviews}

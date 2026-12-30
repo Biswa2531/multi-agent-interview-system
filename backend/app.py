@@ -235,7 +235,7 @@ def login():
         
         db.session.add(OTPCode(
             email=email, code_hash=generate_otp_hash(otp_code), type='login',
-            payload=json.dumps({'password': password}), expires_at=expires_at
+            payload='', expires_at=expires_at
         ))
         db.session.commit()
         
