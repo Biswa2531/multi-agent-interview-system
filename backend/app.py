@@ -8,6 +8,7 @@ import io
 import hashlib
 import uuid
 import logging
+import urllib.request
 import secrets
 from functools import wraps
 from io import BytesIO
@@ -19,6 +20,7 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_migrate import Migrate
 from werkzeug.utils import secure_filename
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy import func
 from datetime import timedelta
@@ -35,6 +37,7 @@ logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 app.config.from_object(Config)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=int(os.getenv('PROXY_HOPS', '1')))
 
 frontend_url = os.getenv('FRONTEND_URL', 'http://localhost:5173')
 CORS(app, resources={r"/*": {"origins": [frontend_url]}}, supports_credentials=True)
@@ -105,6 +108,20 @@ def send_email(subject, recipient, body, attachment_data=None, attachment_name=N
     if os.getenv('MAIL_ENABLED', 'True').lower() != 'true':
         logger.info(f"[EMAIL DISABLED] Skipping send to {recipient}. Subject: {subject}")
         return False
+    api_key = os.getenv('BREVO_API_KEY')
+    if api_key:
+        try:
+            payload = {"sender": {"name": "Multi-Agent Interview System", "email": os.getenv('MAIL_USERNAME')},
+                       "to": [{"email": recipient}], "subject": subject, "textContent": body}
+            if attachment_data:
+                payload["attachment"] = [{"name": attachment_name, "content": base64.b64encode(bytes(attachment_data)).decode()}]
+            req = urllib.request.Request("https://api.brevo.com/v3/smtp/email", data=json.dumps(payload).encode(),
+                                         headers={"api-key": api_key, "content-type": "application/json", "accept": "application/json"})
+            urllib.request.urlopen(req, timeout=20).close()
+            return True
+        except Exception as e:
+            logger.error(f"[EMAIL ERROR] Brevo send failed: {e}")
+            return False
     try:
         with app.app_context():
             sender_name = f"Multi-Agent Interview System <{app.config['MAIL_USERNAME']}>"
@@ -963,6 +980,18 @@ def change_password(current_user):
     current_user.password_hash = generate_password_hash(new_pw, method='pbkdf2:sha256')
     db.session.commit()
     return jsonify({"status": "success", "message": "Password changed successfully!"})
+
+FRONTEND_DIST = os.path.join(app.root_path, 'frontend_dist')
+
+@app.route('/', defaults={'path': ''})
+@app.route('/<path:path>')
+@limiter.exempt
+def serve_frontend(path):
+    if path.startswith('api/'):
+        return jsonify({"error": "Not found"}), 404
+    if path and os.path.isfile(os.path.join(FRONTEND_DIST, path)):
+        return send_from_directory(FRONTEND_DIST, path)
+    return send_from_directory(FRONTEND_DIST, 'index.html')
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
